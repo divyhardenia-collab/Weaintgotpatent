@@ -232,7 +232,7 @@ const CHARACTERS = [
   {id:'oggy',     name:'Oggy',      tier:'light', cost:3, icon:'🐱', color:'#59b6d8', sprite:true, hp:400, dmg:70, rate:0.8, speed:'fast', range:'melee', size:12, count:1, revive:{delay:1.0, frac:0.5}},
   {id:'harabilla',name:'Hara Billa',  tier:'mid', cost:4, icon:'😼', color:'#6a9c3a', sprite:true, hp:750, dmg:100, rate:1.1, speed:'med', range:'melee', size:14, count:1, rage:{maxBonus:0.7}},
   {id:'doomdog',  name:'Doom Dog',   tier:'heavy', cost:6, icon:'🛡️', color:'#5a5a6e', sprite:true, hp:2600, dmg:160, rate:1.7, speed:'slow', range:'melee', size:17, count:1, armor:0.35},
-  {id:'vikram',   name:'Vikram',     tier:'heavy', cost:5, icon:'✋', color:'#d8c6a8', sprite:true, hp:1400, dmg:360, rate:1.5, speed:'med', range:'melee', size:15, count:1, crit:{chance:0.3, mult:2.2}},
+  //{id:'vikram',   name:'Vikram',     tier:'heavy', cost:5, icon:'✋', color:'#d8c6a8', sprite:true, hp:1400, dmg:360, rate:1.5, speed:'med', range:'melee', size:15, count:1, crit:{chance:0.3, mult:2.2}},
   {id:'tatya',    name:'Tatya Vinchu',tier:'mid', cost:4, icon:'👻', color:'#9a7fb0', sprite:true, hp:650, dmg:95, rate:1.1, speed:'med', range:'med', size:15, count:1, scare:{radius:95, dur:1.5}},
   {id:'pandit',   name:'Chota Pandit',tier:'light', cost:3, icon:'⚡', color:'#c0392b', sprite:true, hp:300, dmg:70, rate:1.1, speed:'med', range:'med', size:13, count:1, throws:true, chain:{jumps:2, radius:70, falloff:0.6}},
   {id:'gian',     name:'Gian',      tier:'mid', cost:4, icon:'🎤', color:'#e8831f', sprite:true, hp:900, dmg:60, rate:1.3, speed:'med', range:'melee', size:15, count:1, songaura:{radius:70, dps:52}},
@@ -278,7 +278,7 @@ const LEVELS = [
   { name:'Goblin Stadium', aiEvery:2.8, aiElix:1.0, aiSmart:0.55,
     enemyDeck:['harabilla','gian','tatya','keepak','bhoi','murgi','pandit','pakhi'] },
   { name:'Royal Arena',    aiEvery:2.1, aiElix:1.2, aiSmart:0.8,
-    enemyDeck:['doomdog','vikram','samay','bhoi','puneet','mia','gian','tatya'] }
+    enemyDeck:['doomdog','harabilla','samay','bhoi','puneet','mia','gian','tatya'] }
 ];
 
 /* ---------- progress (best-effort local save) ---------- */
