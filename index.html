@@ -274,7 +274,7 @@ const CHARACTERS = [
   {id:'pandit',   name:'Chota Pandit',tier:'light', cost:3, icon:'⚡', color:'#c0392b', sprite:true, hp:380, dmg:70, rate:1.1, speed:'med', range:'med', size:13, count:1, throws:true, chain:{jumps:2, radius:70, falloff:0.6}},
   {id:'gian',     name:'Gian',      tier:'mid', cost:4, icon:'🎤', color:'#e8831f', sprite:true, hp:900, dmg:60, rate:1.3, speed:'med', range:'melee', size:15, count:1, songaura:{radius:70, dps:70}},
   {id:'lucia',    name:'Lucia',     tier:'light', cost:3, icon:'🔫', color:'#c0392b', sprite:true, hp:340, dmg:75, rate:0.7, speed:'fast', range:'med', size:14, count:1, throws:true, steal:0.1},
-  {id:'mia',      name:'Mia Lifafa', tier:'light', cost:4, icon:'💋', color:'#d14d6b', sprite:true, hp:500, dmg:55, rate:1.0, speed:'med', range:'med', size:14, count:1, charm:{radius:110, dur:3.5}},
+  //{id:'mia',      name:'Mia Lifafa', tier:'light', cost:4, icon:'💋', color:'#d14d6b', sprite:true, hp:500, dmg:55, rate:1.0, speed:'med', range:'med', size:14, count:1, charm:{radius:110, dur:3.5}},
 ];
 const CHAR = {}; CHARACTERS.forEach(c=>CHAR[c.id]=c);
 /* a hatchling spawned by Murgi's Egg Drop (not in any deck) */
@@ -315,7 +315,7 @@ const LEVELS = [
   { name:'Goblin Swamp', aiEvery:2.4, aiElix:1.0, aiSmart:0.55,
     enemyDeck:['harabilla','gian','tatya','keepak','bhoi','murgi','pandit','pakhi'] },
   { name:'Royal Palace',    aiEvery:1.9, aiElix:1.0, aiSmart:0.8,
-    enemyDeck:['doomdog','harabilla','samay','bhoi','puneet','mia','gian','tatya'] }
+    enemyDeck:['doomdog','harabilla','samay','bhoi','puneet','pakhi','gian','tatya'] }
 ];
 
 /* ---------- character voice lines (one signature line each, spoken on deploy) ----------
