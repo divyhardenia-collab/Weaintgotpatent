@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Recorder · We Ain't Got Patent</title>
+<style>
+:root{--bg:#1a1530;--panel:#241c42;--panel2:#2e2452;--ink:#f3efff;--muted:#b4a9dd;--gold:#ffcf4d;--line:#3a2f63;--red:#ff5a5a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:760px;margin:0 auto}
+h1{color:#ffe08a;text-shadow:0 3px 0 #2a1060;font-size:26px;margin:6px 0}
+h2{color:var(--gold);font-size:16px;margin:22px 0 8px;letter-spacing:1px}
+p.n{color:var(--muted);font-size:13px;line-height:1.5}
+a{color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.row .nm{flex:1 1 160px;min-width:130px}
+.row .nm b{display:block}
+.row .nm small{color:var(--muted)}
+.row .st{flex:1 1 100%;font-size:12px;color:var(--muted);min-height:14px}
+.row.has{border-color:var(--gold)}
+.row.rec{border-color:var(--red)}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.r{background:#7a1030;border-color:#ff5a5a}
+button.d{background:linear-gradient(180deg,#ffe27a,#e8870f);color:#3a1d00;font-weight:800;border-color:#5a2e08}
+#msg{color:var(--red);font-size:13px;min-height:16px}
+</style>
+</head>
+<body>
+<a href="index.html">‹ Back to the game</a>
+<h1>🎙️ Voice &amp; Effects Recorder</h1>
+<p class="n">Record a short line for each character and sound effect. Takes are saved in <b>this browser</b> and the game uses them instead of the robot voice. To make them permanent for everyone, press <b>Download</b> and put the files in <code>assets/voice/</code> (for example <code>assets/voice/samay.webm</code>). Microphone permission is needed.</p>
+<div id="msg"></div>
+<h2>CHARACTERS</h2>
+<div id="chars"></div>
+<h2>EFFECTS</h2>
+<div id="fx"></div>
+<script>
+const CHARS=[{"id":"samay","name":"Samay Rihana"},{"id":"murgi","name":"Murgi Javed"},{"id":"keepak","name":"Keepak Kalal"},{"id":"pakhi","name":"Pakhi Savan"},{"id":"puneet","name":"Puneet Pooperstar"},{"id":"jaadu","name":"Jaadu"},{"id":"bhoi","name":"Bhoi"},{"id":"oggy","name":"Oggy"},{"id":"harabilla","name":"Hara Billa"},{"id":"doomdog","name":"Doom Dog"},{"id":"tatya","name":"Tatya Vinchu"},{"id":"pandit","name":"Chota Pandit"},{"id":"gian","name":"Gian"},{"id":"lucia","name":"Lucia"}];
+const FX=[{"id":"fx_drop","name":"Card drop"},{"id":"fx_hit","name":"Hit"},{"id":"fx_cannon","name":"Cannon"},{"id":"fx_crash","name":"Tower crash"},{"id":"fx_victory","name":"Victory"},{"id":"fx_defeat","name":"Defeat"}];
+const msg=document.getElementById('msg');
+let db=null;
+function openDB(){return new Promise(res=>{try{const q=indexedDB.open('wagp_voice',1);q.onupgradeneeded=()=>q.result.createObjectStore('clips');q.onsuccess=()=>{db=q.result;res(db)};q.onerror=()=>res(null);}catch(e){res(null)}});}
+function dbGet(id){return new Promise(res=>{if(!db)return res(null);const r=db.transaction('clips').objectStore('clips').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null);});}
+function dbPut(id,blob){return new Promise(res=>{if(!db)return res(false);const t=db.transaction('clips','readwrite');t.objectStore('clips').put(blob,id);t.oncomplete=()=>res(true);t.onerror=()=>res(false);});}
+const state={}; let cur=null;
+function ext(b){return /mp4/.test(b.type)?'m4a':/ogg/.test(b.type)?'ogg':'webm';}
+function build(host,list){
+  list.forEach(it=>{
+    const row=document.createElement('div'); row.className='row'; row.id='row_'+it.id;
+    row.innerHTML=`<div class="nm"><b>${it.name}</b><small>${it.id}</small></div>
+      <button class="r" data-a="rec">● Record</button><button data-a="stop" disabled>■ Stop</button>
+      <button data-a="play" disabled>▶ Play</button><button class="d" data-a="dl" disabled>⬇ Download</button><div class="st"></div>`;
+    row.onclick=e=>{const a=e.target.dataset&&e.target.dataset.a; if(a)act(it,row,a);};
+    host.appendChild(row); state[it.id]={row};
+    dbGet(it.id).then(b=>{if(b){state[it.id].blob=b;refresh(it.id,'Saved take ('+Math.round(b.size/1024)+' KB)');}});
+  });
+}
+function refresh(id,text){
+  const s=state[id],row=s.row,has=!!s.blob;
+  row.classList.toggle('has',has);
+  row.querySelector('[data-a=play]').disabled=!has; row.querySelector('[data-a=dl]').disabled=!has;
+  if(text!=null) row.querySelector('.st').textContent=text;
+}
+async function act(it,row,a){
+  const s=state[it.id];
+  if(a==='rec'){
+    if(!navigator.mediaDevices||!window.MediaRecorder){msg.textContent='Recording is not supported in this browser.';return;}
+    if(cur){return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const chunks=[]; const mr=new MediaRecorder(stream);
+      mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      mr.onstop=async()=>{
+        stream.getTracks().forEach(t=>t.stop());
+        const blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});
+        s.blob=blob; const ok=await dbPut(it.id,blob);
+        row.classList.remove('rec'); cur=null;
+        row.querySelector('[data-a=rec]').disabled=false; row.querySelector('[data-a=stop]').disabled=true;
+        refresh(it.id,ok?'Saved ('+Math.round(blob.size/1024)+' KB)':'Recorded but could not save in this browser');
+      };
+      mr.start(); cur={mr,it}; row.classList.add('rec');
+      row.querySelector('[data-a=rec]').disabled=true; row.querySelector('[data-a=stop]').disabled=false;
+      row.querySelector('.st').textContent='Recording…'; msg.textContent='';
+    }catch(e){msg.textContent='Microphone unavailable or permission denied: '+(e.message||e.name);}
+  }else if(a==='stop'){ if(cur&&cur.it===it) cur.mr.stop(); }
+  else if(a==='play'&&s.blob){ const u=URL.createObjectURL(s.blob); const au=new Audio(u); au.onended=()=>URL.revokeObjectURL(u); au.play(); }
+  else if(a==='dl'&&s.blob){ const u=URL.createObjectURL(s.blob); const l=document.createElement('a'); l.href=u; l.download=it.id+'.'+ext(s.blob); document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+}
+openDB().then(()=>{build(document.getElementById('chars'),CHARS);build(document.getElementById('fx'),FX);});
+</script>
+</body>
+</html>
