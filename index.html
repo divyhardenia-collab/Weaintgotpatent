@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>We Ain't Got Patent</title>
+<meta name="description" content="A Clash Royale style tower-battle game with a cast of unforgettable characters. Drop cards, smash towers, win the crown.">
+<meta name="theme-color" content="#1a1530">
+<meta property="og:type" content="website">
+<meta property="og:title" content="We Ain't Got Patent">
+<meta property="og:description" content="A tower-battle game: spend elixir, drop troops, smash the King Tower. 3 arenas, sudden death, no patents.">
+<meta property="og:image" content="https://divyhardenia-collab.github.io/Weaintgotpatent/assets/title.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="We Ain't Got Patent">
+<meta name="twitter:description" content="A tower-battle game: spend elixir, drop troops, smash the King Tower.">
+<meta name="twitter:image" content="https://divyhardenia-collab.github.io/Weaintgotpatent/assets/title.jpg">
 <meta name="claude:search" content="A simple Clash Royale style tower-battle game. The player fights an AI across 3 levels on a two-lane arena, spending regenerating elixir to deploy troop cards and destroy enemy towers. 16 editable placeholder characters. A lane-pushing card battler / real-time strategy mini-game.">
 <style>
 :root{
@@ -97,7 +107,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
   #app{max-width:440px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   .screen{display:none;flex-direction:column;flex:1;padding:16px}
-  .screen.on{display:flex}
+  .screen.on{display:flex;animation:screenIn .2s ease-out both}
+  @keyframes screenIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   h1{font-size:28px;margin:8px 0 2px;letter-spacing:.5px;text-align:center}
   .sub{color:var(--muted);text-align:center;font-size:13px;margin-bottom:18px}
   button{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);
