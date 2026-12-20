@@ -84,6 +84,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
   :root{--tl:#5fd6ff;--tm:#c58bff;--th:#ffb02e}
   .edrop{display:inline-flex;align-items:center;justify-content:center;position:relative;width:20px;height:24px;vertical-align:middle;flex:none}
   .edrop svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.55))}
+  html.art-ui .edrop{background:var(--edrop) center/contain no-repeat} html.art-ui .edrop svg{display:none}
+  html.art-ui #hand .card::before,html.art-ui #app #s-deck .c::before{content:"";position:absolute;inset:-3px;background:var(--cframe) 0 0/100% 100% no-repeat;pointer-events:none;z-index:1}
+  html.art-ui #hand .card,html.art-ui #app #s-deck .c{border-color:transparent}
+  html.art-ui #hand .card .co,html.art-ui #app #s-deck .c .co{z-index:4;top:3px;right:3px}
+  html.art-ui #hand .card .nm,html.art-ui #app #s-deck .c .nm{position:relative;z-index:4;background:rgba(18,10,40,.82);border-radius:4px;margin:0 3px;padding:1px 2px}
   .edrop b{position:relative;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 1px #5a0a6e,0 0 2px #5a0a6e;margin-top:4px;line-height:1}
   #hand .card,#app #s-deck .c{--fc:var(--tm);background:linear-gradient(180deg,#3d2f73 0%,#271c4d 62%,#1c1338 100%);border:2px solid var(--fc);border-radius:12px;overflow:hidden;
     box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -10px 14px rgba(0,0,0,.3),0 3px 0 rgba(0,0,0,.45)}
@@ -973,6 +978,19 @@ function keyWhite(im,SW){ // turn a plain white backdrop transparent (flood fill
   }catch(e){ return null; }
 }
 (function(){ const im=new Image(); im.onload=()=>{ const o=keyWhite(im,640), el=document.getElementById('logoImg'); if(o&&el){ el.src=o.toDataURL(); el.style.display='block'; document.getElementById('logoFallback').style.display='none'; } }; im.src='assets/logo.jpg'; })();
+/* Gemini UI art: elixir drop + card frame (white backdrop and empty frame centre keyed out), applied via CSS variables */
+function keyArt(im,SW,seeds){
+  const SH=Math.round(im.naturalHeight*SW/im.naturalWidth), c=document.createElement('canvas'); c.width=SW; c.height=SH;
+  const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0,SW,SH); const d=x.getImageData(0,0,SW,SH), px=d.data, N=SW*SH, seen=new Uint8Array(N), st=[];
+  const bg=i=>px[i*4]>225&&px[i*4+1]>225&&px[i*4+2]>225;
+  for(let i=0;i<SW;i++){st.push(i,i+(SH-1)*SW);} for(let j=0;j<SH;j++){st.push(j*SW,j*SW+SW-1);}
+  (seeds||[]).forEach(([fx,fy])=>st.push(Math.round(fy*SH)*SW+Math.round(fx*SW)));
+  while(st.length){ const i=st.pop(); if(i<0||i>=N||seen[i]||!bg(i)) continue; seen[i]=1; px[i*4+3]=0; const xx=i%SW; if(xx>0)st.push(i-1); if(xx<SW-1)st.push(i+1); st.push(i-SW,i+SW); }
+  x.putImageData(d,0,0); return c;
+}
+(function(){ let n=0; const done=()=>{ if(++n===2) document.documentElement.classList.add('art-ui'); };
+  const a=new Image(); a.onload=()=>{ try{ document.documentElement.style.setProperty('--edrop','url('+keyArt(a,96).toDataURL()+')'); done(); }catch(e){} }; a.src='assets/elixir.png';
+  const b=new Image(); b.onload=()=>{ try{ document.documentElement.style.setProperty('--cframe','url('+keyArt(b,240,[[0.5,0.5]]).toDataURL()+')'); done(); }catch(e){} }; b.src='assets/cardframe.png'; })();
 const BAN={};
 (function(){ const im=new Image(); im.onload=()=>{ const c=keyWhite(im,700); if(!c) return; const W=c.width,H=c.height,d=c.getContext('2d').getImageData(0,0,W,H).data;
     [['victory',0,H>>1],['defeat',H>>1,H]].forEach(([nm,y0,y1])=>{ let a=W,b=0,t=y1,u=y0;
