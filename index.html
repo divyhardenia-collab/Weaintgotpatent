@@ -682,15 +682,29 @@ function aiScore(c,threats){
   if(c.healaura||c.slowaura) s+=0.5;
   return s - c.cost*0.15 + Math.random()*0.8;
 }
+function aiPlay(pick,x,y){
+  G.eElix-=pick.c.cost; deploy(pick.id,'enemy',clamp(x+(Math.random()*30-15),16,CFG.W-16),y);
+  cycle(G.eHand,G.eQueue,pick.i); G.aiPlays=(G.aiPlays||0)+1;
+}
 function stepAI(dt){
-  const L=G.L;
+  const L=G.L; G.aiClock=(G.aiClock||0)+dt;
   G.aiTimer-=dt;
   if(G.aiTimer>0)return;
   G.aiTimer=L.aiEvery*(0.7+Math.random()*0.6);
-  // affordable cards in AI hand
-  const options=G.eHand.map((id,i)=>({id,i,c:CHAR[id]})).filter(o=>o.c.cost<=G.eElix);
+  const all=G.eHand.map((id,i)=>({id,i,c:CHAR[id]}));
+  let options=all.filter(o=>o.c.cost<=G.eElix);
+  const capped=G.eElix>9; // never sit at the cap: always spend above 9
+  // BAIT FOLLOW-UP: a cheap decoy went down in one lane, now commit the heavy card in the other
+  if(G.aiPlan){
+    if(G.aiClock>G.aiPlan.exp) G.aiPlan=null;
+    else{
+      const hv=options.filter(o=>o.c.cost>=4).sort((a,b)=>b.c.cost-a.c.cost);
+      if(hv.length){ aiPlay(hv[0],G.aiPlan.lane,CFG.riverY-45); G.aiPlan=null; return; }
+      G.aiTimer=0.5; return; // wait for elixir
+    }
+  }
   if(!options.length)return;
-  // decide lane: defend the lane where the player is pushing (aiSmart), else attack
+  // lane choice: defend where the player pushes (aiSmart), else attack
   let laneX=CFG.bridges[Math.random()<0.5?0:1];
   let defend=false, threats=[];
   if(Math.random()<L.aiSmart){
@@ -699,17 +713,31 @@ function stepAI(dt){
     if(threatL||threatR){ defend=true; laneX=threatL>=threatR?CFG.bridges[0]:CFG.bridges[1];
       threats=G.units.filter(u=>u.team==='player'&&u.y<CFG.riverY+120&&(u.x<180)===(laneX<180)); }
   }
-  // pick a card: defending -> cheaper responder; attacking -> prefer a win condition/tank
-  if(defend && threats.length) options.sort((a,b)=>aiScore(b.c,threats)-aiScore(a.c,threats)); // counter-pick
-  else options.sort((a,b)=> defend ? a.c.cost-b.c.cost : b.c.cost-a.c.cost);
-  // smart AI banks elixir for a heavy push instead of wasting it on a weak card
-  if(!defend && Math.random()<L.aiSmart && G.eElix<5 && G.eElix<CFG.elixMax-2) { G.aiTimer=0.6; return; }
-  const pick = options[Math.random()<0.6?0:Math.min(1,options.length-1)];
-  const y = defend ? CFG.riverY-70 : (Math.random()<L.aiSmart ? CFG.riverY-45 : 165);
-  G.eElix-=pick.c.cost;
-  deploy(pick.id,'enemy',laneX+(Math.random()*30-15),y);
-  // cycle AI hand
-  cycle(G.eHand,G.eQueue,pick.i);
+  // don't stack a second heavy when paying would leave us under 4 elixir (unless capped)
+  const hasHeavy=G.units.some(u=>u.team==='enemy'&&u.hp>0&&(u.c.cost>=5||u.c.hp>=1300));
+  if(!capped){ const f=options.filter(o=>!(o.c.cost>=5&&hasHeavy&&G.eElix-o.c.cost<4)); if(!f.length){ G.aiTimer=0.8; return; } options=f; }
+  let pick;
+  if(defend && threats.length){
+    // cheapest card that is a real counter; otherwise the best-scoring one
+    const sc=o=>aiScore(o.c,threats)+o.c.cost*0.15;
+    const good=options.filter(o=>sc(o)>=2.5).sort((a,b)=>a.c.cost-b.c.cost);
+    pick = good.length ? good[0] : options.slice().sort((a,b)=>sc(b)-sc(a))[0];
+    aiPlay(pick,laneX,CFG.riverY-70); return;
+  }
+  if(defend){ options.sort((a,b)=>a.c.cost-b.c.cost); aiPlay(options[0],laneX,CFG.riverY-70); return; }
+  // ELIXIR BAITING (smarter levels only): cheap decoy in one lane, heavy in the other next
+  if(!capped && L.aiSmart>=0.5 && !G.aiPlan && Math.random()<L.aiSmart*0.5){
+    const cheap=options.filter(o=>o.c.cost<=3).sort((a,b)=>a.c.cost-b.c.cost)[0];
+    const hvy=all.some(o=>o.c.cost>=4&&o!==cheap);
+    if(cheap && hvy && G.eElix-cheap.c.cost>=4){
+      const lane=Math.random()<0.5?0:1; aiPlay(cheap,CFG.bridges[lane],CFG.riverY-45);
+      G.aiPlan={lane:CFG.bridges[1-lane],exp:G.aiClock+8}; G.aiTimer=1.2; return; }
+  }
+  // SAVING: smart AI banks elixir for a heavy push instead of wasting it on a weak card
+  if(!capped && Math.random()<L.aiSmart && G.eElix<5){ G.aiTimer=0.6; return; }
+  options.sort((a,b)=>b.c.cost-a.c.cost);
+  pick = options[capped?0:(Math.random()<0.6?0:Math.min(1,options.length-1))];
+  aiPlay(pick,laneX,Math.random()<L.aiSmart?CFG.riverY-45:165);
 }
 
 /* ---------- card cycling ---------- */
@@ -740,6 +768,7 @@ function update(dt){
   const rate = CFG.elixRate/dbl;
   G.elix=Math.min(CFG.elixMax, G.elix+dt/rate);
   G.eElix=Math.min(CFG.elixMax, G.eElix+dt/rate*G.L.aiElix);
+  if(dbl===2 && !G.sudden && !G._dblShown){ G._dblShown=true; showBanner('DOUBLE ELIXIR','Elixir regenerates 2x'); }
   updateElixBar();
   if(Math.ceil(G.time)!==G._lastClock){ G._lastClock=Math.ceil(G.time); updateClock(); }
   if(!G.sudden && G.time<=0){ timeUp(); if(G.over) return; }
