@@ -59,6 +59,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
   #app #s-result h1{color:#ffe08a;text-shadow:0 3px 0 #2a1060}
   #app #s-levels .back,#app #s-deck .back{background:rgba(18,9,42,.7);border:2px solid #d9a93a;border-radius:12px;color:#ffe08a;font-weight:800}
 </style>
+<style>
+  #banner{position:absolute;left:0;right:0;top:38%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0;pointer-events:none;
+    background:linear-gradient(90deg,rgba(120,0,20,0),rgba(150,10,30,.88) 20%,rgba(150,10,30,.88) 80%,rgba(120,0,20,0));opacity:0;transform:scale(.9);transition:opacity .25s,transform .25s}
+  #banner.show{opacity:1;transform:scale(1)}
+  #banner b{font-size:30px;letter-spacing:2px;color:#ffe08a;text-shadow:0 3px 0 #3a0010,0 0 14px rgba(255,120,60,.8)}
+  #banner span{font-size:13px;color:#fff;font-weight:700}
+</style>
 </head>
 <body>
 
@@ -227,8 +234,8 @@ const CFG = {
   riverY:320, riverH:26,        // river line + thickness
   bridges:[92, 268],            // x of the two bridges (two lanes)
   elixMax:10, elixRate:2.0,     // 1 elixir every 2.0s
-  matchTime:120,                 // seconds per battle
-  doubleElixAt:60,              // seconds remaining when elixir speeds up x2
+  matchTime:180,                 // seconds per battle
+  doubleElixAt:60, suddenMax:90,              // seconds remaining when elixir speeds up x2
   // speed tiers (px/sec) and range tiers (px) referenced by characters:
   speed:{slow:22, med:34, fast:46, vfast:60},
   range:{melee:20, short:55, med:90, long:120},
@@ -427,7 +434,7 @@ function initBattle(levelIdx){
     deck:pendingDeck.slice(), hand:[], queue:[],
     aiTimer:L.aiEvery,
     eDeck:L.enemyDeck.slice(), eHand:[], eQueue:[],
-    crownsP:0, crownsE:0, fx:[], eggs:[], puddles:[], reborn:[]
+    sudden:false, suddenT:0, crownsP:0, crownsE:0, fx:[], eggs:[], puddles:[], reborn:[]
   };
   // init hands (CR-style 4 visible, rest queued)
   shuffle(G.deck); G.hand=G.deck.slice(0,4); G.queue=G.deck.slice(4);
@@ -531,6 +538,7 @@ function hitTarget(u,tg){
     if(u.c.ram && tg.kind==='unit'){ const ka=Math.atan2(tg.y-u.y, tg.x-u.x), kn=u.c.ram.knock;
       tg.x=clamp(tg.x+Math.cos(ka)*kn, 14, CFG.W-14); tg.y=clamp(tg.y+Math.sin(ka)*kn, 10, CFG.H-10);
       tg.stun=Math.max(tg.stun||0, 0.4); addEffect({type:'pow', x:tg.x, y:tg.y-10, t:0, dur:0.5}); } }
+  attackFx(u,tg);
   applyDamage(tg,dmg,u.team);
   u.flash=0.12;
   if(u.c.throws) addEffect({type:'throw', x:u.x, y:u.y-u.r, tx:tg.x, ty:tg.y, t:0, dur:0.22, col:(u.c.toxic?'#7bd84a':'#ffd34d')});
@@ -557,6 +565,14 @@ function hitTarget(u,tg){
     }
   }
 }
+function attackFx(u,tg){
+  const c=u.c, ang=Math.atan2(tg.y-u.y,tg.x-u.x), col=u.team==='player'?'#9cc4ff':'#ff9a80';
+  if(c.throws){ /* thrown shot is drawn by hitTarget */ }
+  else if(c.range==='med'||c.range==='long') addEffect({type:'throw',x:u.x,y:u.y-u.r,tx:tg.x,ty:tg.y,t:0,dur:0.2,col});
+  else addEffect({type:'slash',x:tg.x,y:tg.y,ang,t:0,dur:0.24,team:u.team,big:c.dmg>=140});
+  if(c.dmg>=140){ addEffect({type:'ring',x:tg.x,y:tg.y,t:0,dur:0.35,team:u.team}); if(tg.kind==='tower') G.shake=Math.max(G.shake||0,0.1); }
+  u.lunge=0.12; u.lungeA=ang; // attacker lunges toward its target
+}
 function applyDamage(tg,amount,byTeam){
   if(amount>=18 && G.fx && G.fx.length<160){
     const shown=Math.round(tg.kind==='unit'&&tg.c&&tg.c.armor?amount*(1-tg.c.armor):amount);
@@ -577,12 +593,13 @@ function onTowerDown(t,byTeam){
   addEffect({type:'crumble',x:t.x,y:t.y,t:0,dur:1.3,r:t.isKing?34:24}); addEffect({type:'pow',txt:t.isKing?'KING DOWN!':'CROWN!',x:t.x,y:t.y-26,t:0,dur:1.0}); G.shake=t.isKing?0.7:0.4;
   if(byTeam==='player')G.crownsP++; else G.crownsE++;
   updateHUD();
+  if(G.sudden){ endBattle(byTeam==='player'); return; } // sudden death: one tower decides it
   if(t.isKing){ endBattle(byTeam==='player'); }
 }
 
 /* ---------- movement ---------- */
 function stepUnit(u,dt){
-  u.cd-=dt; u.acq-=dt; u.flash-=dt;
+  u.cd-=dt; u.acq-=dt; u.flash-=dt; if(u.lunge>0) u.lunge-=dt;
   if(u.stun>0){ return; } // stunned: can't act
   if(u.feared>0){ const fdir=u.team==='enemy'?-1:1; u.y+=fdir*u.speed*1.15*dt; u.y=clamp(u.y,10,CFG.H-10); return; } // feared: flee
   if(u.acq<=0 || !u.target || isDead(u.target)){ u.target=acquire(u); u.acq=0.3; }
@@ -701,14 +718,16 @@ function loop(now){
 
 function update(dt){
   // clock + elixir
-  G.time-=dt; if(G.shake>0) G.shake-=dt;
-  const dbl = G.time<=CFG.doubleElixAt?2:1;
+  if(G.sudden) G.suddenT+=dt; else G.time-=dt;
+  if(G.shake>0) G.shake-=dt;
+  const dbl = (G.sudden || G.time<=CFG.doubleElixAt)?2:1; // double elixir for the last minute and all of sudden death
   const rate = CFG.elixRate/dbl;
   G.elix=Math.min(CFG.elixMax, G.elix+dt/rate);
   G.eElix=Math.min(CFG.elixMax, G.eElix+dt/rate*G.L.aiElix);
   updateElixBar();
   if(Math.ceil(G.time)!==G._lastClock){ G._lastClock=Math.ceil(G.time); updateClock(); }
-  if(G.time<=0){ timeUp(); return; }
+  if(!G.sudden && G.time<=0){ timeUp(); if(G.over) return; }
+  if(G.sudden && G.suddenT>=CFG.suddenMax){ suddenCap(); return; }
 
   // STATUS: stun decay, then CROWD WORK buffs (ally damage/speed aura)
   for(const u of G.units){ if(u.stun>0) u.stun-=dt; if(u.feared>0) u.feared-=dt; if(u.charm>0){ u.charm-=dt; if(u.charm<=0 && u._origTeam){ u.team=u._origTeam; u._origTeam=null; u.target=null; } } if(u._healT>0) u._healT-=dt; u.buffed=0; u._buffMul=1; u._buffSpd=1; u.slow=1; }
@@ -760,11 +779,22 @@ function timeUp(){
   if(G.over)return;
   if(G.crownsP>G.crownsE) endBattle(true);
   else if(G.crownsP<G.crownsE) endBattle(false);
-  else{ // tiebreak: total remaining tower HP
-    const hp=a=>a.reduce((n,t)=>n+(t.alive?t.hp:0),0);
-    const pe=hp(G.pTowers), ee=hp(G.eTowers);
-    if(pe>ee) endBattle(true); else if(pe<ee) endBattle(false); else endBattle(null);
-  }
+  else startSudden(); // tied after the full time: no draws, first tower to fall wins
+}
+function startSudden(){
+  G.sudden=true; G.suddenT=0; G.time=0; G._lastClock=null; updateClock();
+  showBanner('SUDDEN DEATH','Next tower to fall wins · 2x elixir');
+  G.shake=0.5;
+}
+function suddenCap(){ // safety net so a match can never hang: nobody broke through, so total tower HP decides
+  if(G.over)return;
+  const hp=a=>a.reduce((n,t)=>n+(t.alive?t.hp:0),0), pe=hp(G.pTowers), ee=hp(G.eTowers);
+  endBattle(pe>=ee);
+}
+function showBanner(a,b){
+  let el=document.getElementById('banner');
+  if(!el){ el=document.createElement('div'); el.id='banner'; document.getElementById('arenaWrap').appendChild(el); }
+  el.innerHTML='<b>'+a+'</b><span>'+b+'</span>'; el.className='show'; clearTimeout(el._t); el._t=setTimeout(()=>{ el.className=''; },2600);
 }
 
 /* ============================================================================
@@ -1047,6 +1077,7 @@ function drawTowers(list,col){
 
 function drawUnit(u){
   ctx.save();
+  if(u.lunge>0){ const lk=u.lunge/0.12; ctx.translate(Math.cos(u.lungeA)*5*lk, Math.sin(u.lungeA)*5*lk); }
   const now=performance.now();
   // CROWD WORK: golden buff glow under allies
   if(u.buffed){
@@ -1156,6 +1187,10 @@ function drawFx2(e){
     ctx.beginPath(); ctx.moveTo(tx,ty); ctx.lineTo(x,y); ctx.stroke();
     ctx.fillStyle='#2a2a33'; ctx.strokeStyle=tc; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,y,4,0,7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(x-1.2,y-1.2,1.3,0,7); ctx.fill(); ctx.restore(); return; }
+  if(e.type==='slash'){ ctx.save(); ctx.translate(e.x,e.y); ctx.rotate(e.ang); ctx.globalAlpha=1-k; ctx.lineCap='round';
+    const R=e.big?22:15; ctx.strokeStyle=e.team==='player'?'#cfe2ff':'#ffd2c4'; ctx.lineWidth=(e.big?7:4.5)*(1-k)+1.5;
+    ctx.beginPath(); ctx.arc(-R*0.8,0,R,-0.85+k*0.5,0.85-k*0.2); ctx.stroke();
+    ctx.strokeStyle='#fff'; ctx.lineWidth=(e.big?3:2)*(1-k)+0.5; ctx.beginPath(); ctx.arc(-R*0.8,0,R*0.92,-0.75+k*0.5,0.75-k*0.2); ctx.stroke(); ctx.restore(); return; }
   if(e.type==='muzzle'){ ctx.save(); ctx.globalAlpha=1-k; drawBurst(e.x,e.y,9+k*6,'#fff2a0'); drawBurst(e.x,e.y,5,tc); ctx.restore(); return; }
   if(e.type==='hit'){ ctx.save(); ctx.globalAlpha=1-k; ctx.strokeStyle='#fff6c0'; ctx.lineWidth=2;
     for(let i=0;i<7;i++){ const a=i/7*6.283+e.x, r1=3+k*5, r2=6+k*12; ctx.beginPath(); ctx.moveTo(e.x+Math.cos(a)*r1,e.y+Math.sin(a)*r1); ctx.lineTo(e.x+Math.cos(a)*r2,e.y+Math.sin(a)*r2); ctx.stroke(); } ctx.restore(); return; }
@@ -1192,6 +1227,7 @@ function updateClock(){
   const t=Math.max(0,Math.ceil(G.time));
   const m=(t/60|0), s=(t%60).toString().padStart(2,'0');
   const el=document.getElementById('clock');
+  if(G.sudden){ el.textContent='SUDDEN DEATH'; el.style.color='#ff5a5a'; return; }
   el.textContent=m+':'+s;
   el.style.color = (G.time<=CFG.doubleElixAt)?'var(--elix)':'var(--ink)';
 }
@@ -1273,6 +1309,7 @@ function showResult(win){
   if(win===true){ icon.innerHTML=bn('victory')||'👑'; title.textContent=BAN.victory?'':'Victory!'; sub.textContent=`You won Level ${G.level+1}.`; }
   else if(win===false){ icon.innerHTML=bn('defeat')||'💥'; title.textContent=BAN.defeat?'':'Defeat'; sub.textContent='Your King Tower fell. Try again!'; }
   else { icon.textContent='⚖️'; title.textContent='Draw'; sub.textContent='Time up — towers even. Rematch?'; }
+  if(G.sudden) sub.textContent = win===true ? 'You won in sudden death!' : 'Lost in sudden death.';
   btns.innerHTML='';
   const lvl=G.level;
   const mk=(label,cls,fn)=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b;};
